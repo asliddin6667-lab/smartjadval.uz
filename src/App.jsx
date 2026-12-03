@@ -1051,7 +1051,7 @@ export default function App() {
 
   function renderPage() {
     switch (activePage) {
-      case "dashboard": return <DashboardPage {...pageProps} setActivePage={handleNavigate} />;
+      case "dashboard": return <DashboardPage {...pageProps} setActivePage={handleNavigate} darkMode={darkMode} setDarkMode={setDarkMode} />;
       case "classes": return <ClassesPage {...pageProps} setClasses={setClasses} />;
       case "subjects": return <SubjectsPage {...pageProps} setSubjects={setSubjects} setClassSubjects={setClassSubjects} setSchedule={setSchedule} />;
       case "teachers": return <TeachersPage {...pageProps} setTeachers={setTeachers} />;
@@ -1096,8 +1096,8 @@ export default function App() {
           setTeachers={setTeachers} setRooms={setRooms}
         />
       );
-      case "users": return currentUser.role === "superadmin" ? <UsersPage {...pageProps} /> : <DashboardPage {...pageProps} setActivePage={handleNavigate} />;
-      case "standardHours": return currentUser.role === "superadmin" ? <StandardHoursPage {...pageProps} /> : <DashboardPage {...pageProps} setActivePage={handleNavigate} />;
+      case "users": return currentUser.role === "superadmin" ? <UsersPage {...pageProps} /> : <DashboardPage {...pageProps} setActivePage={handleNavigate} darkMode={darkMode} setDarkMode={setDarkMode} />;
+      case "standardHours": return currentUser.role === "superadmin" ? <StandardHoursPage {...pageProps} /> : <DashboardPage {...pageProps} setActivePage={handleNavigate} darkMode={darkMode} setDarkMode={setDarkMode} />;
       case "settings": return (
         <SettingsPage
           settings={settings} setSettings={setSettings}
@@ -1112,7 +1112,7 @@ export default function App() {
           {...pageProps}
         />
       );
-      default: return <DashboardPage {...pageProps} setActivePage={handleNavigate} />;
+      default: return <DashboardPage {...pageProps} setActivePage={handleNavigate} darkMode={darkMode} setDarkMode={setDarkMode} />;
     }
   }
 
