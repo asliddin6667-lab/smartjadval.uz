@@ -43,3 +43,45 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # ——— JADVAL DVIGATELI → Supabase Edge Function ———
+  # Dvigatel bundle'ga kirmaydi: u `schedule-engine` funksiyasidan yuklanadi.
+  # Shuning uchun src/engine o'zgarsa uni ALOHIDA qurib joylash kerak.
+  # Sayt deploy'iga bog'liq emas — bu ish yiqilsa ham sayt yangilanadi.
+  # Kerakli sir: SUPABASE_ACCESS_TOKEN (repo → Settings → Secrets → Actions).
+  # Sir kiritilmagan bo'lsa qadam o'tkazib yuboriladi (xato bermaydi).
+  engine:
+    runs-on: ubuntu-latest
+
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: faczvlynofpdkcnsvfnc
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - run: npm install
+
+      - run: npm run build:engine
+
+      - name: Sir bormi?
+        id: sir
+        run: |
+          if [ -n "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "bor=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::SUPABASE_ACCESS_TOKEN kiritilmagan — dvigatel Supabase'ga joylanmadi"
+          fi
+
+      - uses: supabase/setup-cli@v1
+        if: steps.sir.outputs.bor == '1'
+        with:
+          version: latest
+
+      - name: Dvigatelni joylash
+        if: steps.sir.outputs.bor == '1'
+        run: supabase functions deploy schedule-engine --project-ref "$SUPABASE_PROJECT_REF"
