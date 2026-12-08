@@ -1990,11 +1990,19 @@ function attemptSchedule(
     const alts = (req.type === "single" || req.type === "group")
       ? altTeachersFor(req.subjectId, req.tids || [])
       : [];
-    teacherHints.push({
+    const hint = {
       className: clsName, subjectName: subjName, fromTeacher: fromName,
       hours: req.blockSize, alternatives: alts.map((t) => t.name),
-    });
+    };
+    req.hintRef = hint;
+    teacherHints.push(hint);
     return false;
+  }
+  // Dars keyingi bosqichda baribir joylashsa — tavsiya o'chiriladi
+  function dropHint(req) {
+    const k = req.hintRef ? teacherHints.indexOf(req.hintRef) : -1;
+    if (k >= 0) teacherHints.splice(k, 1);
+    req.hintRef = null;
   }
   // ——— 2 SOATLIK BLOKNI MAJBURAN BUTUN HOLDA JOYLASH ———
   // «2 soat blok» sozlamasi QAT'IY: blok hech qachon ikkita alohida darsga
@@ -2032,10 +2040,125 @@ function attemptSchedule(
     return ok;
   }
 
+  // ——— UZUN ZANJIRLI TA'MIRLASH (ejection random walk) ———
+  // `tryEject` — chuqurligi cheklangan (3–6 qadam) DARAXT qidiruvi: har
+  // surilgan dars DARHOL joy topishi shart, aks holda butun shox bekor
+  // bo'ladi. Tor jadvalda esa yechim ko'pincha 10–20 qadamlik zanjir
+  // oxirida turadi: «A darsni qo'yish uchun B suriladi, B uchun C, …».
+  // Bu yerda dars to'siqlarni chiqarib o'z katagiga O'TIRADI, chiqarilgan
+  // darslar NAVBATGA tushadi va navbat bo'shamaguncha davom etiladi —
+  // ya'ni ustozning (va sinfning) ALLAQACHON JOYLASHGAN darslari ham
+  // boshqa soatga ko'chirib ko'riladi. Navbat bo'shasa — hamma dars
+  // joyida, hech narsa yo'qolmagan; bo'shamasa — jurnal bo'yicha hammasi
+  // AYNAN qaytariladi (soat yo'qolmaydi, ustoz almashtirilmaydi).
+  //  • tabu: dars o'zi turgan/chiqarilgan katakka shu yurishda qayta
+  //    kirmaydi (aylanib qolmaslik uchun);
+  //  • nomzod katak bahosi: nechta dars chiqariladi va ularning hozirning
+  //    o'zida boshqa bo'sh joyi bormi (bori — arzon);
+  //  • muvaffaqiyatsiz yurish bekor qilinib, boshqa tasodifiy yo'ldan
+  //    qayta boshlanadi (vaqt tugaguncha).
+  // Barcha QATTIQ qoidalar `fitsAt` orqali saqlanadi; qulflangan darsga
+  // tegilmaydi. Kunlik kvota bu paytda ochiq (solveSlack = 3) — oynani
+  // keyingi zichlash bosqichi yopadi.
+  const solveSpanMs = Math.max(0, deadline - Date.now());
+  let repairBudgetMs = Number.isFinite(Number(options.repairBudgetMs))
+    ? Number(options.repairBudgetMs)
+    : Math.max(400, Math.min(2200, Math.round(solveSpanMs * 0.6)));
+  const WALK_MAX_QUEUE = 7;
+  const WALK_MAX_STEPS = 90;
+  const WALK_TRY = 6;
+  const NO_FROZEN = new Set();
+  function hasFreeSpot(r) {
+    for (const c of r.domain) if (fitsAt(r, c.d, c.i)) return true;
+    return false;
+  }
+  // options.repair === false — bosqichni butunlay o'chiradi (taqqoslash sinovi uchun)
+  const repairOn = options.repair !== false;
+  function walkRepair(root, sliceMs) {
+    if (!repairOn || repairBudgetMs <= 0) return false;
+    if (root.placedRef && root.placedRef.active) return true;
+    if (!root.domain || !root.domain.length || !loadAllows(root)) return false;
+    const t0 = Date.now();
+    const stop = t0 + Math.min(sliceMs, repairBudgetMs);
+    const savedSlack = solveSlack;
+    solveSlack = 3;
+    journal.length = 0;
+    chainTouched.clear();
+    let ok = false;
+    while (!ok && Date.now() < stop) {
+      const queue = [root];
+      const tabu = new Map();
+      const tabuOf = (r) => { let t = tabu.get(r); if (!t) tabu.set(r, (t = new Set())); return t; };
+      let steps = 0;
+      let dead = false;
+      while (queue.length && !dead) {
+        steps += 1;
+        if (steps > WALK_MAX_STEPS || queue.length > WALK_MAX_QUEUE || Date.now() > stop) { dead = true; break; }
+        // 1) Bo'sh joyi bor darslar darhol joylanadi
+        for (let q = queue.length - 1; q >= 0; q--) {
+          const r = queue[q];
+          const cand = bestCandidate(r, false);
+          if (cand) { jPlace(r, cand.d, cand.i); queue.splice(q, 1); }
+        }
+        if (!queue.length) break;
+        // 2) Qolganidan bittasi to'siqlarni chiqarib o'tiradi
+        const qi = Math.floor(rng() * queue.length);
+        const r = queue[qi];
+        const myTabu = tabuOf(r);
+        const freeCache = new Map();
+        const cands = [];
+        for (const cand of r.domain) {
+          const key = cand.d * T + cand.i;
+          if (myTabu.has(key)) continue;
+          const blockers = collectBlockers(r, cand.d, cand.i, NO_FROZEN, 4);
+          if (!blockers || !blockers.length) continue;
+          let cost = rng() * 1.5;
+          for (const b of blockers) {
+            let free = freeCache.get(b);
+            if (free === undefined) { free = hasFreeSpot(b.req); freeCache.set(b, free); }
+            cost += b.req.blockSize + (free ? 0 : 2.5) + (b.req.cIdxs.length > 1 ? 1 : 0);
+          }
+          cands.push({ cand, key, cost });
+        }
+        cands.sort((a, b) => a.cost - b.cost);
+        let moved = false;
+        for (let c = 0; c < cands.length && c < WALK_TRY && !moved; c++) {
+          const { cand, key } = cands[c];
+          const blockers = collectBlockers(r, cand.d, cand.i, NO_FROZEN, 4);
+          if (!blockers || !blockers.length) continue;
+          const mark = journal.length;
+          const from = blockers.map((b) => ({ req: b.req, key: b.d * T + b.startIdx }));
+          blockers.forEach((b) => jUnplace(b));
+          if (!fitsAt(r, cand.d, cand.i)) { rollbackTo(mark); continue; }
+          jPlace(r, cand.d, cand.i);
+          myTabu.add(key);
+          queue.splice(qi, 1);
+          for (const f of from) {
+            tabuOf(f.req).add(f.key);
+            if (!queue.includes(f.req)) queue.push(f.req);
+          }
+          moved = true;
+        }
+        if (!moved) dead = true;
+      }
+      if (!dead && !queue.length && root.placedRef && root.placedRef.active) ok = true;
+      else rollbackTo(0);
+    }
+    solveSlack = savedSlack;
+    repairBudgetMs -= Date.now() - t0;
+    journal.length = 0;
+    chainTouched.add(root);
+    for (const r of chainTouched) markAffected(r);
+    chainTouched.clear();
+    return ok;
+  }
+
   if (deferred.length) {
     const still = [];
     for (const req of deferred) {
-      if (Date.now() > deadline + 400) { still.push(req); continue; }
+      // Vaqt tugagan bo'lsa qimmat daraxt qidiruvi o'tkazib yuboriladi,
+      // lekin o'z (alohida) byudjetli uzun zanjir baribir sinaladi.
+      const late = Date.now() > deadline + 400;
       // 1-chora: o'z ustozi saqlanadi, "ora kunda"/kunlik limitlar yumshatiladi
       req.spacedRelax = 2;
       req.capRelax = Math.min(2, (req.capRelax || 0) + 1);
@@ -2044,9 +2167,11 @@ function attemptSchedule(
       refreshFeas(req);
       const cand = req.feasCount > 0 ? bestCandidate(req, false) : null;
       if (cand) { place(req, cand.d, cand.i); markAffected(req); continue; }
-      if (ejectAndPlace(req, EJECT_INTENSE)) continue;
+      if (!late && ejectAndPlace(req, EJECT_INTENSE)) continue;
       // 2-chora: 2 soatlik blok uchun yo'lni chuqur zanjir bilan tozalash
-      if (forceBlockPlace(req)) continue;
+      if (!late && forceBlockPlace(req)) continue;
+      // 3-chora: uzun zanjir — joylashgan darslarni ham ko'chirib ko'rish
+      if (walkRepair(req, 900)) continue;
       // Boshqa yo'l yo'q: dars JOYLASHMAGAN bo'lib qoladi. USTOZ
       // ALMASHTIRILMAYDI - soat «Sinf fanlari»dagi o'z ustozida qoladi va
       // «tushmadi» ro'yxatiga chiqadi. Kimga o'tkazish mumkinligi faqat
@@ -3482,6 +3607,59 @@ function attemptSchedule(
     }
   }
 
+  // ——— ZICHLASHDAN KEYIN QAYTA URINISH ———
+  // Zichlash darslarni qayta tartiblaydi — ilgari yo'q bo'lgan bo'sh katak
+  // ochilgan bo'lishi mumkin. Tushmay qolgan darslar yana bir marta
+  // sinaladi: bo'sh joy → qisqa zanjir → uzun zanjir. Joylashsa oyna
+  // qolmasligi uchun kvota qayta hisoblanib, zichlash bosqichlari takrorlanadi.
+  if (deferred.length && repairOn) {
+    const savedSlack = solveSlack;
+    const savedDeadline = deadline;
+    solveSlack = 3;
+    // Zichlash ham ko'p vaqt olgan bo'lishi mumkin — ta'mirga kamida shuncha qolsin
+    repairBudgetMs = Math.max(repairBudgetMs, 500);
+    // Butun qayta urinishga umumiy vaqt chegarasi: sig'imi yetmaydigan
+    // ma'lumotda (o'nlab soat tushmaydi) generatsiya cho'zilib ketmasin.
+    const retryStop = Date.now() + 800;
+    let got = 0;
+    const still = [];
+    for (const req of deferred) {
+      if (req.placedRef && req.placedRef.active) { dropHint(req); continue; }
+      if (req.type === "single" && req.cIdxs.length === 1 && req.sIdx >= 0) {
+        // Oddiy darsni to'ldirish sikli (yuqorida) allaqachon to'liq yoki
+        // qisman joylagan bo'lishi mumkin. Rejadagi soatdan OSHIB ketmaslik
+        // uchun: (kerakli soat − joylashgan soat) blokka yetmasa — tegilmaydi.
+        const kk = req.cIdxs[0] * S + req.sIdx;
+        const lack = (keyHours.get(kk) || 0) - (placedKeyCount.get(kk) || 0);
+        if (lack < req.blockSize) { if (lack <= 0) dropHint(req); continue; }
+      }
+      if (!loadAllows(req) || Date.now() > retryStop) { still.push(req); continue; }
+      deadline = Math.max(savedDeadline, Math.min(retryStop, Date.now() + 200));
+      refreshFeas(req);
+      const cand = req.feasCount > 0 ? bestCandidate(req, false) : null;
+      if (cand) { place(req, cand.d, cand.i); markAffected(req); dropHint(req); got += 1; continue; }
+      if (ejectAndPlace(req, EJECT_INTENSE) || walkRepair(req, Math.max(60, Math.min(500, retryStop - Date.now())))) { dropHint(req); got += 1; continue; }
+      still.push(req);
+    }
+    deadline = savedDeadline;
+    solveSlack = savedSlack;
+    deferred.length = 0;
+    deferred.push(...still);
+    if (got && compactBudgetMs > 0) {
+      deadline = Math.max(deadline, Date.now() + 1500);
+      const totalOf = (ci) => { let t = 0; for (let d = 0; d < D; d++) t += classDayCount[ci * D + d]; return t; };
+      setDayQuotas(totalOf, (ci, d) => classDayCount[ci * D + d]);
+      setBalanceTargets(totalOf);
+      prefixPass(400);
+      pullUpPass(300);
+      gapChainPass(300);
+      for (let k = 0; k < 2; k++) {
+        if (!quotaFixPass(250)) break;
+        prefixPass(200);
+      }
+    }
+  }
+
   // ——— YAKUNIY TEKSHIRUV: bitta ustoz/sinf ikki joyda bo'lmasin ———
   // Zanjirli tuzatishlardan keyin nazariy jihatdan "yetim" dars qolishi
   // mumkin. Bunday holat topilsa, dars bekor qilinib, boshqa katakka
@@ -3686,6 +3864,7 @@ export function generateScheduleAttempt(
       seed, strategy, deadline: Date.now() + solveMs, polishBudgetMs: polishMs, compactBudgetMs: compactMs,
       // Parallel sinflarda «bir kunda bir xil fan» (sukut bo'yicha yoqilgan)
       parallelDays: options.parallelDays !== false,
+      repair: options.repair, repairBudgetMs: options.repairBudgetMs,
     }
   );
 }

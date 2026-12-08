@@ -735,6 +735,43 @@ kataklarga suriladi va shu paytda `solveSlack` vaqtincha to'liq ochiladi.
 Chuqur qidiruv qimmat, shuning uchun butun urinishga `forceBudgetMs = 2500`
 umumiy vaqt chegarasi qo'yilgan.
 
+**UZUN ZANJIRLI TA'MIRLASH — `walkRepair()` (08.12.2026).** Tushmay qolgan
+dars uchun oxirgi chora: ustozning/sinfning ALLAQACHON JOYLASHGAN darslari
+ham ko'chirib ko'riladi. `tryEject` — chuqurligi cheklangan daraxt qidiruvi
+(surilgan dars DARHOL joy topishi shart), tor jadvalda esa yechim 10–20
+qadamlik zanjir oxirida turadi. `walkRepair` da dars to'siqlarni chiqarib
+o'z katagiga o'tiradi, chiqarilganlar NAVBATGA tushadi; navbat bo'shasa —
+qabul, aks holda jurnal (`rollbackTo(0)`) bilan hammasi AYNAN qaytariladi va
+boshqa tasodifiy yo'ldan qayta boshlanadi. Tabu: dars shu yurishda o'zi
+turgan/chiqarilgan katakka qaytmaydi. Qattiq qoidalar `fitsAt` orqali
+saqlanadi, qulflangan darsga tegilmaydi, **ustoz almashtirilmaydi**.
+
+- Ikki joyda chaqiriladi: yakuniy bosqichda (`ejectAndPlace` va
+  `forceBlockPlace` dan keyin; vaqt tugagan bo'lsa ham — o'z byudjeti bor)
+  va **zichlashdan keyin** («ZICHLASHDAN KEYIN QAYTA URINISH» — zichlash
+  yangi bo'sh katak ochgan bo'lishi mumkin; joylashsa kvota qayta
+  hisoblanib `prefixPass`/`pullUpPass`/`gapChainPass` takrorlanadi).
+- Byudjet: `repairBudgetMs` = qidiruv vaqtining 60% i (400…2200 ms),
+  zichlashdan keyingi qayta urinishga jami 800 ms. Sig'imi yetmaydigan
+  ma'lumotda urinish ~1 s ga uzayadi, xolos.
+- ⚠️ Zichlashdan keyingi qayta urinishda oddiy dars uchun «kerakli soat −
+  joylashgan soat ≥ blok» tekshiruvi bor (`keyHours` / `placedKeyCount`):
+  o'sha soatni «to'ldirish sikli» allaqachon qo'ygan bo'lishi mumkin —
+  tekshiruvsiz sinfda ORTIQCHA dars paydo bo'ladi.
+- `options.repair === false` bosqichni o'chiradi (faqat taqqoslash sinovi).
+- O'lchov (yechimi ANIQ mavjud «ekilgan» maktab: 20 sinf, 26 ustoz, har
+  ustozning bo'sh soatlari qulflangan; 5 maktab × 4 seed): eski — 24 soat
+  tushmadi, 20 urinishdan 12 tasi 100%, 48 oyna; yangi — **0 soat, 20/20,
+  0 oyna**, ziddiyat va ortiqcha soat 0, umumiy vaqt 17.9 s → 11.1 s.
+  Demo maktabda (tushmaganlari tuzilmaviy — ustoz yuklamasi sig'maydi)
+  natija o'zgarmaydi.
+- Sinov usuli (Node yo'q): `src/` ni kengaytmasiz importni `.js` ga
+  yechadigan kichik Python http server bilan berib, sahifada
+  `generateScheduleAttempt` ni chaqirish va natijani serverga POST qilish.
+  ⚠️ Headless Chrome'ning `--virtual-time-budget` rejimi YARAMAYDI — unda
+  `Date.now()` sinxron ish paytida to'xtab turadi va dvigatelning vaqt
+  chegaralari hech qachon tugamaydi (sahifa osilib qoladi).
+
 **BLOK OBED/TANAFFUSDAN OSHIB O'TADI.** Maktabda obed alohida vaqt bandi
 bo'lsa (masalan 5-o'rin, `type: "lunch"`), blok «4-dars → obed → 6-dars»
 ko'rinishida ham joylanadi. Sabab: obed sloti `teachingTs` ro'yxatiga
@@ -1221,9 +1258,16 @@ qilib oladi (`import.meta.env.BASE_URL`), ya'ni skript matni React kodiga
 ko'chirilmaydi. «⚡ Hammasi birga» tugmasi `window.__SJ_JADVAL__ = {...}` +
 skriptni bitta matnga qo'shadi — Console'ga bir marta qo'yiladi.
 
-**SKRIPT «NASHR ETISH» NI BOSMAYDI.** U faqat sxemani to'ldiradi. Nashr haqiqiy
-jurnallarga ta'sir qiladi — uni foydalanuvchi ko'zdan kechirib o'zi bosadi.
-Bu qoidani buzmang.
+**NASHR ETISH — FAQAT ALOHIDA TUGMA VA TASDIQ BILAN** (v1.18.0, 10.11.2026,
+foydalanuvchi so'rovi bilan). Joylashtirish hech qachon o'zi nashr qilmaydi.
+«📢 Nashr etish» (4-qadam yoki toolbar) → tasdiq oynasi (chorak, sxema,
+haftalar, sinflar; «🧪 Avval 1 sinfda») → `sinfNashr()` (5G-QISM). Drayver
+YASHIRIN IFRAME'da qo'lda ketma-ketlikni takrorlaydi: sxema `view=edit` →
+«Nashr etish» havolasi → tasdiq oynasidagi «Nashr etish» → nashr sahifasi
+(chorak yorlig'i, «hammasi» + hafta belgilari, `haftaRaqami()` tik «h a f t a N»
+yozuvidan) → pastdagi «Nashr etish». Nashr endpointi hali «🔍 O'rganish» bilan
+yozib olinmagan — shuning uchun fetch emas, iframe. 3 ta parallel; dastlabki
+sinflarda birortasi o'tmasa to'xtaydi. Jonli maktabda HALI SINALMAGAN.
 
 **eMAKTAB API'SI — «🔍 O'rganish» yozuvidan aniqlangan (18.09.2026, jonli
 maktabda).** Ko'prik endi DOM bo'ylab tugma bosib yurmaydi, sahifaning O'Z
@@ -1614,7 +1658,7 @@ ro'yxatini eMaktab o'quvchilari bilan solishtirib qo'shish / ko'chirish / chiqar
 
 ### Turon ↔ ERP (erp.maktab.uz) o'quvchilar: ERP tugmachasini yoqish (alohida skript)
 
-[turon-erp-moslash.user.js](public/turon-erp-moslash.user.js) v6.7 (31.10.2026) — Turon
+[turon-erp-moslash.user.js](public/turon-erp-moslash.user.js) v8.0 (25.11.2026) — Turon
 jadvalidagi «ERP» tugmachasini (`input.erp-toggle[data-student-id]`) ERP
 ro'yxati bilan solishtirib yoqadi/o'chiradi. v4.2 (faqat sukutdagi Faol ro'yxat,
 «To'xtatish» GM holatini o'chirsa ham uchayotgan `async` davom etib yana
@@ -1733,6 +1777,101 @@ ishga tushmaydi.
   `// ---- ERP indeksi ----` … `// ---- YASHIRIN IFRAME'LAR`) orasidagi
   bo'laklarni Python bilan kesib bitta test HTML ga qo'yish va headless
   Chrome'da `--dump-dom` qilish — v6.4 da 38 ta holat shu usulda o'tgan.
+- **3-bosqich — ERPda sinflarga taqsimlash (v7.0)**: `@match` endi butun
+  `erp.maktab.uz`; `ERP YO'NALTIRGICH` SPA yo'liga qarab panel almashtiradi
+  (`StudentList` → `erpYigPanel`, `StudentGradeMovement`/`OrgSchoolGrade` →
+  `erpKochirPanel`, ish ketayotganda almashmaydi). Manba: `tem_natija`
+  (Turon sinfi/filiali) + `erp_students` (hozirgi ERP sinf) + `tem_koch_sinflar`
+  («Maktab sinflari» dan o'qiladi).
+  - **Reja** (`kochirReja`, sof mantiq, `// ---- KOCHIRISH: REJA` markerlari
+    orasida): Faol + ERP mos o'quvchilar; daraja Turon «N-sinf» (qora yozuv,
+    `turonDaraja`) dan, yashil guruh nomi hisobga olinmaydi; daraja farqi,
+    bog'cha, shubhali — tegilmaydi. Hovuz = ERP filiali + daraja; bitta sinf
+    bitta Turon filialiga; ≤30. Usul `kam` (o'z sinfida turgan qoladi, filiallarga
+    bo'lish to'liq ko'rib chiqiladi) yoki `toliq` (alifbo, 30 tadan). To'plam
+    tanlangach harf bo'yicha saralanadi — qayta reja 0 ko'chirish berishi SHART
+    (barqarorlik testi). ERPda faqat bosh tashkilot va Qo'qon filiali sinflari
+    bor edi (23.11.2026); Oltiariq/Yaypan filiali `filTaxmin` bilan (nom →
+    ko'pchilik) taklif qilinadi, panelda o'zgartiriladi.
+  - **Alohida harfli filiallar (v7.1)**: `soz.alohida` (Oltiariq, Yaypan) — ERPda
+    o'z filiali yo'q, bosh tashkilotda FAQAT o'z sinflarida: avval ≥60% o'zlariniki
+    bo'lgan sinf (Yaypanning X/U/Y/Z lari) yoki `soz.ega[k]`, so'ng bo'sh sinf,
+    so'ng shu darajada hamma ERP filialida ishlatilmagan harf. `ega` sinf
+    yaratilganda yoziladi. Boshqa filiallarda `kam` usuli o'quvchisi ko'p sinfdan
+    boshlab oladi.
+  - **Tezlik (v7.1)**: XHR/fetch sanagich (`__temNet2`, `tarmoqTinch`; bloklansa
+    eski kutish), ish paytida CSS animatsiya o'chiq, `ROYXAT` keshi (sinf ro'yxati
+    bir marta, o'quvchi sahifasi ma'lum), Worker taymer (`tez`), tasdiqlash
+    `GURUH` = 10 tadan (1-hujjat darhol). Saqlashdan oldin jadval qatorlari soni,
+    ismlari va ariza sanasi tekshiriladi. Soxta ERPda 422 s → 160 s.
+  - ⚠️ **Sinf filiali NOMDAN ANIQLANMAYDI (v7.2)**: ERPdagi «1-J» (ID 410303)
+    Qo'qon filialida, lekin nomida filial yozuvi yo'q. `filialAniqla` nomida
+    filiali yo'q sinflarni tahrirlash formasidan o'qiydi (4 yashirin iframe
+    `/edit/id=N`, bo'lmasa qalam tugmasi; oldin filiali nomida yozilgan sinfda
+    o'zini tekshiradi), kesh GM `tem_koch_fil` (ID bo'yicha). O'quvchi sinfi
+    yorliq bilan keladi → `sinfTopuvchi`; nomi bir xil sinflar `|?` kaliti
+    (undan ko'chiriladi, unga yo'q). Hujjatda sinflar yorliq bo'yicha AYNAN.
+  - ⚠️ **Sinf yaratildi deyish uchun** muvaffaqiyat xabari/ro'yxat ochilishi VA
+    ro'yxatda o'sha tartib raqamli qator (`sinfQator`) shart: saqlash paytida
+    «Saqlash» vaqtincha disabled bo'ladi, v7.1 shuni muvaffaqiyat deb olgan.
+    Rad etilgan sinf hujjatlari `xato`, qolgani davom etadi.
+  - ⚠️ **O'quvchi oynasi ustun indeksi bilan o'qilmaydi (v7.4)**: jonli saytda
+    qator ko'rinib tursa ham sarlavha indeksi bilan topilmagan. `oynadanTop` ism
+    yozilgan eng kichik elementni topadi, qator = sanani ham o'z ichiga olgan ota
+    (`qatorOta`); ism ustiga `ikkiBos` (4 urinish: ism, katak, qator, ism).
+    Panel sarlavhasida versiya ko'rinadi (`VERSIYA`) — foydalanuvchi eski kod
+    bilan sinab yurmasligi uchun.
+  - **Xotira (v7.5)**: GM `tem_koch_xotira` {ega: sinf kaliti → Turon filiali,
+    joy: o'quvchi → sinf, nom}. `ishYarat` (reja doirasi, `kam` usul) va
+    tasdiqlangan hujjat (`xotHujjat`) yozadi. Rejada ega o'zgarmaydi (`majbur`),
+    sinf to'lsa oldin joylangan o'quvchi qoladi, yangisi ko'chadi — yangi
+    o'quvchilar qo'shilganda ESKILAR 0 ta ko'chishi shart (60 tasodifiy + 86 test).
+  - **Ixcham alifbo (v7.6, odatiy usul `sich`)**: bir darajada har harf faqat bitta
+    sinfda (hamma ERP filiali bo'yicha — ERP hisoboti harf bo'yicha qo'shadi:
+    bosh 1-D 30 + Qo'qon 1-D 30 = 60), harflar A dan uzluksiz. `sichReja`:
+    xotiradagi harflar qulflanadi, qolgani DP bilan (eng kam ko'chirish). Xotirasi
+    alohida: `tem_koch_xotira_sich`. Panel/Excel: «ERPda qoladi, rejaga kirmagan».
+  - **Qat'iy zichlash (v7.7, `qatiy`)**: ixcham usulda filial+darajada hamma sinf
+    to'liq (30), faqat bittasi qoldiq (eng kam o'quvchili). O'quvchi ketsa bo'sh
+    o'rin qoldiq sinfdan to'ldiriladi; yangi kelganda eskilar surilmaydi.
+  - **Bo'sh sinflar → Пассив (v7.7)**: fazalar `passivrej → passivtek → passiv`
+    (tugma yoki `passivAvto`). Bo'shlik IKKI yo'l bilan: yig'ilgan ERP ro'yxati
+    (`boshSinflar`, to'liq bo'lmasa rad) va ERP o'quvchi oynasi (`boshTekshir`,
+    oldin/oxirida o'quvchili sinfda nazorat; bir xil nomlilar hammasi). `sinfHolat`
+    faqat «Holati» ni o'zgartiradi, ro'yxatdan tasdiqlaydi. Reja passiv sinfni
+    yangi ochmay qayta faollashtiradi (`faollash`).
+  - **Turon sinfi bo'yicha (v7.8, odatiy usul `guruh`)**: Turondagi har sinf (yashil
+    yozuv, `turonGuruh`) filial+daraja kesimida ERPda alohida sinf; >30 bo'lsa
+    ortig'i yana bir sinfga, <30 bo'lsa boshqadan QO'SHILMAYDI. `guruhReja`:
+    harflar `engKatta` (Vengriya usuli) bilan, A dan boshlab yagona; 7–10-sinflarda
+    25 harf yetmaydi (27–31 guruh) — Qo'qon filiali harfni takrorlaydi. Xotira
+    `tem_koch_xotira_guruh`, ega = «filial · guruhkalit» (`egasi`).
+  - ⚠️ **Hujjat raqami (v7.9)**: ERP raqamni matn bo'yicha hisoblaydi — 999 dan keyin
+    doim «1000» taklif qiladi va xato 1025 («Документ с таким … уже существует»)
+    beradi. `raqamQoy`/`RAQAM_BAND`: shu formaning o'zi keyingi raqam bilan qayta
+    saqlanadi (bo'linmaydi), oxirgi raqam GM `tem_koch_raqam` da (o'quv yili bilan).
+  - **Sinflar hisoboti (v8.0)**: `sinfHisob` (sof) + `sinfHisobotKitob` (ExcelJS) —
+    Umumiy, Turon → ERP, ERP → Turon, filial kartalari, O‘quvchilar, E‘tibor.
+    ⚠️ Varaq nomida oddiy apostrof BO'LMASIN (`varaqNom`): ExcelJS Print_Titles ni
+    buzadi, Excel faylni ochmaydi (openpyxl sezmaydi — Excel COM bilan tekshirilsin).
+  - ⚠️ ERP ba'zi sinflarni o'zgartirishga ruxsat bermaydi («Бу мактаб синфини
+    ўзгартириш мумкин эмас!»): `TAQIQ` — o'tkazib yuboriladi, GM `tem_koch_taqiq`.
+  - **Bajarish**: hujjat = (Sinfdan, Sinfga) juftligi, holati GM `tem_kochir`
+    (`kutmoqda → saqlanmoqda → saqlandi → tayyor`), sahifa yangilansa shu tabda
+    (`sessionStorage tem_tab`) o'zi davom etadi. `saqlanmoqda` da uzilsa hujjat
+    ro'yxatdan qidiriladi (raqam + sinflar + sana) — takror yaratilmaydi.
+    Rad etilgan ko'p o'quvchili hujjat bittalab bo'linadi; 3 ketma-ket xato —
+    to'xtaydi. Tasdiqlangach `erp_students`/`tem_natija` dagi sinf yangilanadi.
+  - **Sana**: `hujjatSanasi` — kunDan…kunGacha (10…1) kun oldin, lekin hamma
+    o'quvchining «Boshlanish sanasi» dan keyingi kundan erta emas; ariza sanasi
+    shu, ariza raqami tasodifiy 4 xonali.
+  - ⚠️ ERP vidjetlari (jonli saytda boshqa skript bilan aniqlangan): o'quvchi
+    oynasida qator faqat TEZ IKKI MARTA bosilganda tanlanadi; formaga tushgan
+    ism aynan mos kelmasa qo'shilmaydi. Sinflar `sinfAjrat` kaliti bilan AYNAN
+    tanlanadi («1-D» va «1-D (… Qo'qon …)» adashmasin). «Orqaga» ro'yxat
+    sahifasida HECH QACHON bosilmaydi, faqat forma ochiq bo'lsa.
+  - Sinov: soxta ERP (vue-select, kalendar, modal, ⋮ menyu) + CDP bilan
+    boshqariladigan headless Chrome; jonli saytda hali sinalmagan.
 
 ### Qalam va chelak ikonkalari
 
