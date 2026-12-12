@@ -20,6 +20,7 @@ import {
   superviseMoveWarnings,
 } from "../utils/moveResolver";
 import { groupSlotsByShift, shiftSlotNumbers } from "../utils/shiftSlots";
+import SearchSelect from "./SearchSelect";
 
 const SWAP_CHIP = {
   marginTop: 4,
@@ -410,12 +411,17 @@ export default function TeacherGrid({
       <div className="tgr-head card">
         <div className="tgr-field">
           <span className="tgr-label">Ustozni tanlang</span>
-          <div className="tgr-select">
-            <span className="tgr-select-icon">👨‍🏫</span>
-            <select value={teacherId} onChange={(e) => setTeacherId(e.target.value)}>
-              {sortedTeachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </select>
-          </div>
+          {/* Yozib izlash mumkin — ustozlar ko'p bo'lsa aylantirib topish qiyin */}
+          <SearchSelect
+            options={sortedTeachers}
+            value={teacherId}
+            onChange={setTeacherId}
+            icon="👨‍🏫"
+            placeholder="Ustozni tanlang"
+            searchPlaceholder="Ustoz ismini yozing…"
+            emptyText="Bunday ustoz topilmadi"
+            ariaLabel="Ustozni tanlang"
+          />
         </div>
         <div className="tgr-head-actions">
           <button
