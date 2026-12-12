@@ -11,7 +11,10 @@ const EMPTY_FORM = {
   offDays: [], eduLang: "uz", superviseOff: false,
 };
 
-export default function ClassesPage({ classes, setClasses, teachers = [], classSubjects = {}, toast }) {
+export default function ClassesPage({ classes, setClasses, teachers = [], classSubjects = {}, toast, currentUser }) {
+  // «Bola nazoratsiz qolmasin» qoidasi faqat super admin jadval tuzganda
+  // ishlaydi — sozlamasi ham faqat unga ko'rinadi.
+  const isSuperAdmin = currentUser?.role === "superadmin";
   const [search, setSearch] = useState("");
   const [showModal, setShowModal] = useState(false);
   const [editItem, setEditItem] = useState(null);
@@ -374,7 +377,7 @@ export default function ClassesPage({ classes, setClasses, teachers = [], classS
                       </td>
                       <td style={{ color: "var(--text-secondary)", fontSize: 13 }}>
                         {headNameOf(c)}
-                        {isPrimaryClass(c) && c.superviseOff && (
+                        {isSuperAdmin && isPrimaryClass(c) && c.superviseOff && (
                           <div style={{ fontSize: 11, color: "var(--text-muted)" }}>nazorat qoidasi o'chirilgan</div>
                         )}
                       </td>
@@ -441,18 +444,20 @@ export default function ClassesPage({ classes, setClasses, teachers = [], classS
                   <input className="form-control" placeholder="F.I.Sh" value={form.headTeacher}
                     onChange={e => setForm({ ...form, headTeacher: e.target.value })} />
                 )}
-                <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 4 }}>
-                  {formPrimary
-                    ? "Boshlang'ich sinfda rahbar bo'sh qoldirilsa — «Sinf fanlari»dagi eng ko'p fan bergan ustoz avtomatik olinadi."
-                    : "1–4 sinflarda bu ustoz bo'yicha «bola nazoratsiz qolmasin» qoidasi ishlaydi."}
-                </div>
+                {(formPrimary || isSuperAdmin) && (
+                  <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 4 }}>
+                    {formPrimary
+                      ? "Boshlang'ich sinfda rahbar bo'sh qoldirilsa — «Sinf fanlari»dagi eng ko'p fan bergan ustoz avtomatik olinadi."
+                      : "«Bola nazoratsiz qolmasin» qoidasi faqat 1–4 sinflarda ishlaydi."}
+                  </div>
+                )}
               </div>
 
               {/* ——— NAZORAT QOIDASI (faqat 1–4 sinf) ———
                   Rahbar boshqa sinfga kirib ketgan soatda bu sinfda BOSHQA
                   ustozning darsi turishi kerak. Ba'zi maktabda buni qo'lda
                   boshqarishadi — shunda qoidani o'chirib qo'yish mumkin. */}
-              {formPrimary && (
+              {formPrimary && isSuperAdmin && (
                 <div className="form-group">
                   <label style={{ display: "flex", alignItems: "flex-start", gap: 8, cursor: "pointer" }}>
                     <input type="checkbox" style={{ marginTop: 3 }} checked={!form.superviseOff}

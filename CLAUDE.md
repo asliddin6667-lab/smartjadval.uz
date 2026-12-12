@@ -895,6 +895,18 @@ Mexanizm faqat rahbarning tashqi soati bor sinflarda yoqiladi
 (teskari import bor) — `isTeachingSlot`, `slotAllowsClass`, `classHasLunchAt`
 va vaqt bandlari mantig'i u yerda ataylab takrorlangan.
 
+### «BOLA QAROVSIZ QOLMASIN» — BUTUN QOIDA FAQAT SUPER ADMIN UCHUN
+
+Qoida (1–4 sinf) faqat super admin jadval tuzganda ishlaydi. Oddiy
+foydalanuvchida u butunlay o'chiq: generator turtkisi, sig'im
+ogohlantirishi, 🧒 qizil quti, ko'chirishdagi eslatma — hech biri yo'q.
+Kalit BITTA joyda — [Schedule.jsx](src/pages/Schedule.jsx) boshida prop
+`rawClasses` bo'lib keladi va super admin bo'lmasa har sinfga
+`superviseOff: true` qo'yilgan NUSXA `classes` nomi bilan ishlatiladi
+(saqlangan ma'lumotga tegmaydi). Shuning uchun **Schedule.jsx ichida
+`rawClasses` ni to'g'ridan-to'g'ri ishlatmang**. [Classes.jsx](src/pages/Classes.jsx)
+dagi «🧒 Bola nazoratsiz qolmasin» belgisi ham faqat super adminga ko'rinadi.
+
 ### «🔍 Analiz» — sinf rahbari tekshiruvi (FAQAT super admin)
 
 «Dars jadvali» asboblar panelidagi **🔍 Analiz** tugmasi
@@ -902,11 +914,10 @@ va vaqt bandlari mantig'i u yerda ataylab takrorlangan.
 [HomeroomAnalysisModal.jsx](src/components/HomeroomAnalysisModal.jsx) ni ochadi.
 Hisob — [homeroomAnalysis.js](src/utils/homeroomAnalysis.js):
 
-- `analyzeHomeroom(ctx)` — rahbari bor **HAR BIR sinf (1–11)**, har kun, har
+- `analyzeHomeroom(ctx)` — har bir **boshlang'ich sinf (1–4)**, har kun, har
   katak: `HR.HOME` / `COVERED` (rahbar boshqa sinfda, o'rnini boshqa ustoz
   bosgan) / `GAP` (qarovsiz) / `WINDOW` (katak bo'sh, rahbar ham bo'sh) /
-  `DONE` / `LUNCH` / `OFF`. Yuqoridagi 🧒 qizil quti (`findSupervisionGaps`)
-  esa faqat 1–4 sinfni ko'radi — sonlar shu sababli farq qilishi mumkin.
+  `DONE` / `LUNCH` / `OFF`. Yuqori sinflar umuman ko'rilmaydi.
   `superviseOff` sinflar ko'rsatiladi, lekin jamiga kirmaydi.
 - `suggestFix(ctx, gap)` — shu sinfning boshqa ustoz beradigan darsini bo'sh
   katakka ko'chirish. Tekshiruv `checkPlace()` bilan (qo'lda ko'chirish bilan

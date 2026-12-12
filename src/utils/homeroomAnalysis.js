@@ -10,7 +10,8 @@
 //  buzilishlar ro'yxatini beradi va faqat 1–4 sinfni ko'radi. Bu fayl
 //  esa «🔍 Analiz» oynasi uchun TO'LIQ manzarani yig'adi:
 //
-//    • rahbari bor HAR BIR sinf (1–11), har kun, har dars soati;
+//    • har bir BOSHLANG'ICH sinf (1–4), har kun, har dars soati
+//      (yuqori sinflarda qoida qo'llanmaydi — ular umuman ko'rilmaydi);
 //    • katak holati: rahbar o'zida / o'rnini boshqa ustoz bosgan /
 //      QAROVSIZ / oyna (rahbar bo'sh) / kun tugagan;
 //    • har bir qarovsiz soat uchun TAYYOR YECHIM — shu sinfning qaysi
@@ -95,6 +96,8 @@ export function analyzeHomeroom(ctx = {}) {
   [...classes]
     .sort((a, b) => gradeOf(a.name) - gradeOf(b.name) || String(a.name).localeCompare(String(b.name)))
     .forEach((cls) => {
+      // Qoida faqat boshlang'ich sinflar uchun (1–4)
+      if (!isPrimaryClass(cls)) return;
       const teacherId = homeroomIdOf(cls, classSubjects);
       if (!teacherId) { noHead.push({ classId: cls.id, className: cls.name }); return; }
 
@@ -106,7 +109,6 @@ export function analyzeHomeroom(ctx = {}) {
         teacherId,
         teacherName: tName.get(teacherId) || "—",
         auto: !String(cls.headTeacherId || "").trim(),
-        primary: isPrimaryClass(cls),
         // «Sinflar» bo'limida nazorat qoidasi shu sinf uchun o'chirilgan
         skipped: cls.superviseOff === true,
         slots: slots.map((ts, i) => ({ id: ts.id, n: i + 1, time: ts.startTime || "" })),
@@ -298,7 +300,7 @@ export function fixAllGaps(ctx) {
 export function analysisReport(analysis, schoolName = "") {
   const t = analysis.totals;
   const lines = [
-    `SINF RAHBARI ANALIZI${schoolName ? ` — ${schoolName}` : ""}`,
+    `SINF RAHBARI ANALIZI (1–4 sinflar)${schoolName ? ` — ${schoolName}` : ""}`,
     `Tekshirilgan sinflar: ${t.classes} · Rahbar boshqa sinfda: ${t.out} soat · ` +
       `O'rni bosilgan: ${t.covered} · Qarovsiz: ${t.gaps} · Ko'rsatkich: ${t.score}%`,
     "",

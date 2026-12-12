@@ -63,7 +63,6 @@ export default function HomeroomAnalysisModal({
   toast,
 }) {
   const [filter, setFilter] = useState("all");     // all | bad | clean
-  const [scope, setScope] = useState("all");       // all | primary | upper
   const [query, setQuery] = useState("");
 
   useEffect(() => {
@@ -91,9 +90,7 @@ export default function HomeroomAnalysisModal({
   const hasLessons = analysis.rows.some((r) => r.days.some((d) => d.cells.some((c) => c.lessons)));
   const fixable = [...fixes.values()].filter(Boolean).length;
 
-  const scoped = analysis.rows.filter((r) => (
-    scope === "all" || (scope === "primary" ? r.primary : !r.primary)
-  ));
+  const scoped = analysis.rows;
   const badCount = scoped.filter((r) => !r.skipped && r.gaps.length).length;
   const cleanCount = scoped.filter((r) => r.skipped || !r.gaps.length).length;
   const q = query.trim().toLowerCase();
@@ -140,7 +137,7 @@ export default function HomeroomAnalysisModal({
   }
 
   const verdict = !analysis.rows.length
-    ? { cls: "is-info", icon: "ℹ️", title: "Sinf rahbarlari belgilanmagan", text: "Avval «Sinflar» bo'limida har bir sinfga rahbar tanlang — shundan keyin jadvalni tekshirish mumkin bo'ladi." }
+    ? { cls: "is-info", icon: "ℹ️", title: "Tekshiriladigan sinf yo'q", text: "1–4 sinflar topilmadi yoki ularning rahbari aniqlanmadi. «Sinflar» bo'limida boshlang'ich sinflarga rahbar tanlang." }
     : !hasLessons
       ? { cls: "is-info", icon: "📭", title: "Jadval hali bo'sh", text: "Avval «⚡ Avtomatik jadval» bilan jadval tuzing, keyin analiz qiling." }
       : t.gaps > 0
@@ -157,8 +154,8 @@ export default function HomeroomAnalysisModal({
             </svg>
           </div>
           <div className="hra-head-text">
-            <h2>Sinf rahbari analizi <span className="hra-badge">Super Admin</span></h2>
-            <p>Rahbar boshqa sinfga kirib ketganda o'z sinfi qarovsiz qolmayaptimi — butun jadval bo'yicha tekshiruv.</p>
+            <h2>Sinf rahbari analizi <span className="hra-badge">1–4 sinf</span> <span className="hra-badge">Super Admin</span></h2>
+            <p>1–4 sinflar: rahbar boshqa sinfga kirib ketganda o'z sinfi qarovsiz qolmayaptimi — butun jadval bo'yicha tekshiruv.</p>
           </div>
           <button type="button" className="hra-close" onClick={onClose} aria-label="Yopish">✕</button>
         </header>
@@ -209,11 +206,6 @@ export default function HomeroomAnalysisModal({
                   <button type="button" className={filter === "clean" ? "active" : ""} onClick={() => setFilter("clean")}>
                     Toza <i>{cleanCount}</i>
                   </button>
-                </div>
-                <div className="hra-seg" role="tablist" aria-label="Sinflar bo'yicha">
-                  <button type="button" className={scope === "all" ? "active" : ""} onClick={() => setScope("all")}>Barcha sinflar</button>
-                  <button type="button" className={scope === "primary" ? "active" : ""} onClick={() => setScope("primary")}>1–4</button>
-                  <button type="button" className={scope === "upper" ? "active" : ""} onClick={() => setScope("upper")}>5–11</button>
                 </div>
                 <label className="hra-search">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
@@ -330,7 +322,7 @@ export default function HomeroomAnalysisModal({
 
           {analysis.noHead.length > 0 && (
             <div className="hra-note">
-              <b>Rahbari belgilanmagan sinflar ({analysis.noHead.length}):</b>{" "}
+              <b>Rahbari aniqlanmagan 1–4 sinflar ({analysis.noHead.length}):</b>{" "}
               {analysis.noHead.map((c) => c.className).join(", ")}.
               {" "}Ular tekshirilmadi — «Sinflar» bo'limida rahbar tanlang.
             </div>

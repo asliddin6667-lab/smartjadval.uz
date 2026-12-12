@@ -126,7 +126,7 @@ function partCardKey(l) {
 }
 
 export default function SchedulePage({
-  classes = [],
+  classes: rawClasses = [],
   subjects = [],
   teachers = [],
   rooms = [],
@@ -146,6 +146,18 @@ export default function SchedulePage({
   const [saveOpen, setSaveOpen] = useState(false);   // «💾 Saqlash» oynasi
   // «🔍 Analiz» — sinf rahbari tekshiruvi. FAQAT super admin ko'radi.
   const isSuperAdmin = currentUser?.role === "superadmin";
+  // ——— «BOLA QAROVSIZ QOLMASIN» (1–4 sinf) — FAQAT SUPER ADMIN ———
+  // Qoida faqat super admin jadval tuzganda ishlaydi. Oddiy foydalanuvchida
+  // u BUTUNLAY o'chiq: generator turtkisi ham, ogohlantirishlar ham, qizil
+  // quti ham, ko'chirishdagi eslatma ham yo'q. Buning uchun bitta kalit
+  // yetarli — har sinfga `superviseOff: true` qo'yiladi: generator
+  // (`supervisionRows`), tekshiruv (`findSupervisionGaps`) va ko'chirish
+  // (`superviseMoveWarnings`) hammasi shu bayroqqa qaraydi. Nusxa faqat shu
+  // sahifa ichida yashaydi — saqlangan ma'lumotga tegmaydi.
+  const classes = useMemo(
+    () => (isSuperAdmin ? rawClasses : rawClasses.map((c) => (c ? { ...c, superviseOff: true } : c))),
+    [isSuperAdmin, rawClasses],
+  );
   const [analysisOpen, setAnalysisOpen] = useState(false);
   const [gridMode, setGridMode] = useState("class"); // "class" | "teacher"
   const [selectedClass, setSelectedClass] = useState("all");
@@ -1961,8 +1973,7 @@ export default function SchedulePage({
   );
 
   // ——— «🔍 ANALIZ» (faqat super admin) ———
-  // Rahbari bor HAR BIR sinf (1–11) tekshiriladi — yuqoridagi qizil quti
-  // esa faqat 1–4 sinfni ko'radi. Hisob [homeroomAnalysis.js] da.
+  // Boshlang'ich sinflar (1–4) tekshiriladi. Hisob [homeroomAnalysis.js] da.
   const analysisCtx = useMemo(
     () => ({ schedule, classes, subjects, teachers, rooms, timeslots: sortedTimeslots, lunchGroups, classSubjects }),
     [schedule, classes, subjects, teachers, rooms, sortedTimeslots, lunchGroups, classSubjects],
@@ -3374,7 +3385,7 @@ export default function SchedulePage({
                 className="sch-btn sch-btn-analiz"
                 onClick={() => setAnalysisOpen(true)}
                 type="button"
-                title="Sinf rahbari boshqa sinfga kirganda o'z sinfi qarovsiz qolmayaptimi — jadvalni tekshirish (faqat super admin)"
+                title="1–4 sinflar: sinf rahbari boshqa sinfga kirganda o'z sinfi qarovsiz qolmayaptimi — jadvalni tekshirish (faqat super admin)"
               >
                 🔍 Analiz
                 {lessonTotal > 0 && (
