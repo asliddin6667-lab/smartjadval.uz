@@ -23,6 +23,8 @@ import { parallelDaysOn, buildParallelIndex, parallelMismatch } from "../utils/p
 import MoveResolveModal from "../components/MoveResolveModal";
 import SaveScheduleModal from "../components/SaveScheduleModal";
 import TeacherGrid from "../components/TeacherGrid";
+import HomeroomAnalysisModal from "../components/HomeroomAnalysisModal";
+import { analyzeHomeroom } from "../utils/homeroomAnalysis";
 import { countLessons, upsertSaved } from "../utils/savedSchedules";
 import "../styles/scheduleGrid.css";
 
@@ -139,8 +141,12 @@ export default function SchedulePage({
   setSchedule,
   setActivePage,
   toast,
+  currentUser,
 }) {
   const [saveOpen, setSaveOpen] = useState(false);   // «💾 Saqlash» oynasi
+  // «🔍 Analiz» — sinf rahbari tekshiruvi. FAQAT super admin ko'radi.
+  const isSuperAdmin = currentUser?.role === "superadmin";
+  const [analysisOpen, setAnalysisOpen] = useState(false);
   const [gridMode, setGridMode] = useState("class"); // "class" | "teacher"
   const [selectedClass, setSelectedClass] = useState("all");
   const [viewMode, setViewMode] = useState("table");
@@ -1954,6 +1960,18 @@ export default function SchedulePage({
     [classes, classSubjects, teachers, sortedTimeslots, lunchGroups, schedule],
   );
 
+  // ——— «🔍 ANALIZ» (faqat super admin) ———
+  // Rahbari bor HAR BIR sinf (1–11) tekshiriladi — yuqoridagi qizil quti
+  // esa faqat 1–4 sinfni ko'radi. Hisob [homeroomAnalysis.js] da.
+  const analysisCtx = useMemo(
+    () => ({ schedule, classes, subjects, teachers, rooms, timeslots: sortedTimeslots, lunchGroups, classSubjects }),
+    [schedule, classes, subjects, teachers, rooms, sortedTimeslots, lunchGroups, classSubjects],
+  );
+  const analysisGaps = useMemo(
+    () => (isSuperAdmin ? analyzeHomeroom(analysisCtx).totals.gaps : 0),
+    [isSuperAdmin, analysisCtx],
+  );
+
   // ——— BIR KUNGA TUSHGAN ZIDDIYATLI FANLAR ———
   // Generator, zichlash va zaxira to'ldirgich bunday holatni YARATMAYDI,
   // lekin qo'lda ko'chirish (yoki eski jadval) keltirib chiqarishi mumkin —
@@ -3295,7 +3313,15 @@ export default function SchedulePage({
           [data-theme="dark"] .sch-btn-soft-blue{background:transparent;color:#93c5fd;}
           [data-theme="dark"] .sch-btn-soft-gray{background:transparent;}
           [data-theme="dark"] .sch-btn-soft-red{background:transparent;color:#fca5a5;}
+          .sch-btn-sm{height:40px;padding:0 15px;border-radius:12px;font-size:13.5px;}
+          .sch-subbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;margin-top:14px;padding-top:14px;border-top:1px dashed var(--card-border,#e2e8f0);}
+          .sch-group{display:flex;align-items:center;flex-wrap:wrap;gap:8px;}
+          .sch-group-end{margin-left:auto;}
+          .sch-group-label{font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--text-muted,#94a3b8);margin-right:2px;}
           @media (max-width: 900px){
+            .sch-group{width:100%;}
+            .sch-group-label{width:100%;}
+            .sch-group-end{margin-left:0;}
             .sch-actions{margin-left:0;width:100%;}
             .sch-btn{flex:1;justify-content:center;padding:0 12px;}
             .sch-select-wrap{min-width:0;width:100%;}
@@ -3343,34 +3369,17 @@ export default function SchedulePage({
                 {generating ? "⏳ Bajarilyapti…" : "⚡ Avtomatik jadval"}
               </button>
             )}
-            {setSchedule && gapTotal > 0 && (
+            {isSuperAdmin && (
               <button
-                className="sch-btn sch-btn-soft-blue"
-                onClick={compactNow}
+                className="sch-btn sch-btn-analiz"
+                onClick={() => setAnalysisOpen(true)}
                 type="button"
-                disabled={compacting}
-                title="Kun o'rtasidagi bo'sh soatlarni majburiy yopish — oyna nolga tushmaguncha qidiriladi"
+                title="Sinf rahbari boshqa sinfga kirganda o'z sinfi qarovsiz qolmayaptimi — jadvalni tekshirish (faqat super admin)"
               >
-                {compacting ? "⏳ Yopilyapti…" : `🧲 Oynani yopish (${gapTotal})`}
-              </button>
-            )}
-            {setSchedule && lockedTotal > 0 && (
-              <button className="sch-btn sch-btn-soft-blue" onClick={unlockAll} type="button" title="Barcha qulflarni ochish">
-                🔓 Qulflar ({lockedTotal})
-              </button>
-            )}
-            {classLockShow && (
-              <button
-                className="sch-btn sch-btn-soft-blue"
-                onClick={() => toggleClassLock(selectedClass, classLockValue)}
-                type="button"
-                title={classLockValue
-                  ? `${classLockAll ? "Jadvaldagi barcha darsni" : "Tanlangan sinfning barcha darsini"} qulflash — «⚡ Avtomatik jadval» bosilganda ular joyidan qimirlamaydi`
-                  : "Tanlangan sinfning barcha qulfini ochish"}
-              >
-                {classLockValue
-                  ? `🔒 ${classLockAll ? "Hammasini" : "Sinfni"} qulflash (${classLock.total - classLock.locked})`
-                  : `🔓 Sinf qulfini ochish (${classLock.locked})`}
+                🔍 Analiz
+                {lessonTotal > 0 && (
+                  <span className={`sch-btn-count${analysisGaps ? "" : " is-ok"}`}>{analysisGaps || "✓"}</span>
+                )}
               </button>
             )}
             {setSavedSchedules && (
@@ -3384,9 +3393,53 @@ export default function SchedulePage({
                 💾 Saqlash
               </button>
             )}
+          </div>
+        </div>
+
+        {/* Ikkinchi qator — yordamchi amallar, vazifasi bo'yicha guruhlangan:
+            tartibga solish · chiqarish · xavfli amal */}
+        <div className="sch-subbar">
+          {setSchedule && (gapTotal > 0 || lockedTotal > 0 || classLockShow) && (
+            <div className="sch-group">
+              <span className="sch-group-label">Tartib</span>
+              {gapTotal > 0 && (
+                <button
+                  className="sch-btn sch-btn-sm sch-btn-soft-blue"
+                  onClick={compactNow}
+                  type="button"
+                  disabled={compacting}
+                  title="Kun o'rtasidagi bo'sh soatlarni majburiy yopish — oyna nolga tushmaguncha qidiriladi"
+                >
+                  {compacting ? "⏳ Yopilyapti…" : `🧲 Oynani yopish (${gapTotal})`}
+                </button>
+              )}
+              {lockedTotal > 0 && (
+                <button className="sch-btn sch-btn-sm sch-btn-soft-blue" onClick={unlockAll} type="button" title="Barcha qulflarni ochish">
+                  🔓 Qulflar ({lockedTotal})
+                </button>
+              )}
+              {classLockShow && (
+                <button
+                  className="sch-btn sch-btn-sm sch-btn-soft-blue"
+                  onClick={() => toggleClassLock(selectedClass, classLockValue)}
+                  type="button"
+                  title={classLockValue
+                    ? `${classLockAll ? "Jadvaldagi barcha darsni" : "Tanlangan sinfning barcha darsini"} qulflash — «⚡ Avtomatik jadval» bosilganda ular joyidan qimirlamaydi`
+                    : "Tanlangan sinfning barcha qulfini ochish"}
+                >
+                  {classLockValue
+                    ? `🔒 ${classLockAll ? "Hammasini" : "Sinfni"} qulflash (${classLock.total - classLock.locked})`
+                    : `🔓 Sinf qulfini ochish (${classLock.locked})`}
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="sch-group">
+            <span className="sch-group-label">Chiqarish</span>
             {setSavedSchedules && setActivePage && savedSchedules.length > 0 && (
               <button
-                className="sch-btn sch-btn-soft-gray"
+                className="sch-btn sch-btn-sm sch-btn-soft-gray"
                 onClick={() => setActivePage("savedSchedules")}
                 type="button"
                 title="Saqlangan jadvallar ro'yxati"
@@ -3394,10 +3447,10 @@ export default function SchedulePage({
                 🗂 Saqlanganlar ({savedSchedules.length})
               </button>
             )}
-            <button className="sch-btn sch-btn-soft-green" onClick={exportExcel} type="button">📥 Excel</button>
+            <button className="sch-btn sch-btn-sm sch-btn-soft-green" onClick={exportExcel} type="button">📥 Excel</button>
             {setActivePage && (
               <button
-                className="sch-btn sch-btn-soft-blue"
+                className="sch-btn sch-btn-sm sch-btn-soft-blue"
                 onClick={() => setActivePage("emaktab")}
                 type="button"
                 title="Jadvalni eMaktab (kundalik.com) setkasiga ko'chirish"
@@ -3405,9 +3458,14 @@ export default function SchedulePage({
                 🔗 eMaktab
               </button>
             )}
-            <button className="sch-btn sch-btn-soft-gray" onClick={() => window.print()} type="button">🖨 Chop etish</button>
-            {setSchedule && <button className="sch-btn sch-btn-soft-red" onClick={handleClear} type="button"><IconTrash /> Tozalash</button>}
+            <button className="sch-btn sch-btn-sm sch-btn-soft-gray" onClick={() => window.print()} type="button">🖨 Chop etish</button>
           </div>
+
+          {setSchedule && (
+            <div className="sch-group sch-group-end">
+              <button className="sch-btn sch-btn-sm sch-btn-soft-red" onClick={handleClear} type="button"><IconTrash /> Tozalash</button>
+            </div>
+          )}
         </div>
 
         {picked && (
@@ -4110,6 +4168,26 @@ export default function SchedulePage({
           </div>
         );
       })()}
+
+      {analysisOpen && isSuperAdmin && (
+        <HomeroomAnalysisModal
+          ctx={analysisCtx}
+          schoolName={settings?.schoolName || ""}
+          canEdit={Boolean(setSchedule)}
+          toast={toast}
+          onClose={() => setAnalysisOpen(false)}
+          onApply={(next, msg) => {
+            if (!setSchedule) return;
+            setSchedule(next);
+            toast?.(msg, "success");
+          }}
+          onShowClass={(classId) => {
+            setGridMode("class");
+            setSelectedClass(classId);
+            setAnalysisOpen(false);
+          }}
+        />
+      )}
 
       {saveOpen && (
         <SaveScheduleModal

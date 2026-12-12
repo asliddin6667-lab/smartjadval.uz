@@ -895,6 +895,34 @@ Mexanizm faqat rahbarning tashqi soati bor sinflarda yoqiladi
 (teskari import bor) — `isTeachingSlot`, `slotAllowsClass`, `classHasLunchAt`
 va vaqt bandlari mantig'i u yerda ataylab takrorlangan.
 
+### «🔍 Analiz» — sinf rahbari tekshiruvi (FAQAT super admin)
+
+«Dars jadvali» asboblar panelidagi **🔍 Analiz** tugmasi
+(`currentUser.role === "superadmin"`, tugmadagi son — qarovsiz soatlar)
+[HomeroomAnalysisModal.jsx](src/components/HomeroomAnalysisModal.jsx) ni ochadi.
+Hisob — [homeroomAnalysis.js](src/utils/homeroomAnalysis.js):
+
+- `analyzeHomeroom(ctx)` — rahbari bor **HAR BIR sinf (1–11)**, har kun, har
+  katak: `HR.HOME` / `COVERED` (rahbar boshqa sinfda, o'rnini boshqa ustoz
+  bosgan) / `GAP` (qarovsiz) / `WINDOW` (katak bo'sh, rahbar ham bo'sh) /
+  `DONE` / `LUNCH` / `OFF`. Yuqoridagi 🧒 qizil quti (`findSupervisionGaps`)
+  esa faqat 1–4 sinfni ko'radi — sonlar shu sababli farq qilishi mumkin.
+  `superviseOff` sinflar ko'rsatiladi, lekin jamiga kirmaydi.
+- `suggestFix(ctx, gap)` — shu sinfning boshqa ustoz beradigan darsini bo'sh
+  katakka ko'chirish. Tekshiruv `checkPlace()` bilan (qo'lda ko'chirish bilan
+  AYNI qoida), boshqa kundan olinsa `softWarnings()` ham bo'sh bo'lishi shart.
+  Qulflangan va blok (`blockSize > 1`) darslarga TEGILMAYDI; ko'chirish
+  maktab bo'yicha YANGI qarovsiz soat yaratsa — rad etiladi.
+  **Ustoz almashtirilmaydi** — faqat mavjud dars joyi o'zgaradi.
+- `fixAllGaps(ctx)` — «⚡ Hammasini tuzatish»: har qadamdan keyin qayta tahlil.
+
+Uslublar — [homeroomAnalysis.css](src/styles/homeroomAnalysis.css) (`hra-`
+prefiksi; asboblar panelidagi `.sch-btn-analiz` ham shu yerda).
+
+Asboblar paneli ikki qator: tepada asosiy amallar (⚡ Avtomatik jadval,
+🔍 Analiz, 💾 Saqlash), pastda `.sch-subbar` — `.sch-group` guruhlari
+(«Tartib», «Chiqarish», o'ngda Tozalash).
+
 ### YARIM KARTA — SOAT EMAS (guruh-hisobli sanoq)
 
 ⚠️ **Eng qimmatga tushgan xato shu bo'lgan.** Guruhli dars bitta katakda BIR

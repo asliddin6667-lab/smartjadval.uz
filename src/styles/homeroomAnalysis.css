@@ -1,0 +1,433 @@
+/* ═══════════════════════════════════════════════════════════════════
+   «🔍 Analiz» oynasi — sinf rahbari tekshiruvi (faqat super admin)
+   Komponent: src/components/HomeroomAnalysisModal.jsx
+   ═══════════════════════════════════════════════════════════════════ */
+
+.hra-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 18, 34, .55);
+  backdrop-filter: blur(6px);
+  animation: hra-fade .16s ease;
+}
+
+@keyframes hra-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hra-rise { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+
+.hra-modal {
+  --hra-green: #16a34a;
+  --hra-red: #dc2626;
+  --hra-amber: #d97706;
+  --hra-blue: #4f46e5;
+  width: min(1180px, 100%);
+  max-height: min(92vh, 980px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--card-bg, #fff);
+  color: var(--text-primary, #0f1117);
+  border: 1px solid var(--card-border, #e8ecf4);
+  border-radius: 22px;
+  box-shadow: 0 30px 80px rgba(15, 23, 42, .32);
+  animation: hra-rise .22s ease;
+}
+
+/* ——— Sarlavha ——— */
+.hra-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 22px;
+  color: #fff;
+  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 60%, #9333ea 100%);
+}
+.hra-head-icon {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25);
+}
+.hra-head-text { flex: 1; min-width: 0; }
+.hra-head-text h2 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -.2px;
+  color: #fff;
+}
+.hra-head-text p { margin: 3px 0 0; font-size: 13px; line-height: 1.4; color: rgba(255, 255, 255, .84); }
+.hra-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .5px;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, .18);
+  border: 1px solid rgba(255, 255, 255, .32);
+}
+.hra-close {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border: none;
+  border-radius: 12px;
+  font-size: 15px;
+  font-family: inherit;
+  color: #fff;
+  background: rgba(255, 255, 255, .14);
+  cursor: pointer;
+  transition: background .16s;
+}
+.hra-close:hover { background: rgba(255, 255, 255, .28); }
+
+/* ——— Tana ——— */
+.hra-body { flex: 1; overflow-y: auto; padding: 20px 22px; display: flex; flex-direction: column; gap: 16px; }
+
+.hra-verdict {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  border: 1px solid transparent;
+}
+.hra-verdict > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.hra-verdict b { font-size: 16px; font-weight: 800; }
+.hra-verdict span { font-size: 13px; line-height: 1.45; }
+.hra-verdict-icon { flex: none; font-size: 28px !important; line-height: 1 !important; }
+.hra-verdict.is-good { background: #f0fdf4; border-color: #bbf7d0; color: #14532d; }
+.hra-verdict.is-bad { background: #fef2f2; border-color: #fecaca; color: #7f1d1d; }
+.hra-verdict.is-info { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; }
+
+.hra-ring { flex: none; }
+.hra-ring-track { fill: none; stroke: rgba(22, 163, 74, .18); stroke-width: 7; }
+.hra-ring-bar { fill: none; stroke: var(--hra-green); stroke-width: 7; stroke-linecap: round; transition: stroke-dashoffset .5s ease; }
+.hra-ring text { font-size: 16px; font-weight: 800; fill: currentColor; }
+.hra-ring.is-bad .hra-ring-track { stroke: rgba(220, 38, 38, .16); }
+.hra-ring.is-bad .hra-ring-bar { stroke: var(--hra-red); }
+
+/* ——— Ko'rsatkichlar ——— */
+.hra-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.hra-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 13px 16px;
+  border-radius: 14px;
+  background: var(--content-bg, #f7f8fc);
+  border: 1px solid var(--card-border, #e8ecf4);
+  border-left: 4px solid #94a3b8;
+}
+.hra-stat-num { font-size: 26px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.hra-stat-label { font-size: 12px; font-weight: 600; color: var(--text-secondary, #5a6478); }
+.hra-stat.is-blue { border-left-color: var(--hra-blue); }
+.hra-stat.is-blue .hra-stat-num { color: var(--hra-blue); }
+.hra-stat.is-green { border-left-color: var(--hra-green); }
+.hra-stat.is-green .hra-stat-num { color: var(--hra-green); }
+.hra-stat.is-red { border-left-color: var(--hra-red); }
+.hra-stat.is-red .hra-stat-num { color: var(--hra-red); }
+.hra-stat.is-amber { border-left-color: var(--hra-amber); }
+.hra-stat.is-amber .hra-stat-num { color: var(--hra-amber); }
+
+/* ——— Filtrlar ——— */
+.hra-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.hra-seg {
+  display: inline-flex;
+  padding: 4px;
+  gap: 3px;
+  border-radius: 13px;
+  background: var(--content-bg, #f1f5f9);
+  border: 1px solid var(--card-border, #e2e8f0);
+}
+.hra-seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 13px;
+  border: none;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-secondary, #64748b);
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .16s, color .16s, box-shadow .16s;
+}
+.hra-seg button:hover { color: var(--text-primary, #0f1117); }
+.hra-modal .hra-seg button.active {
+  color: #fff;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  box-shadow: 0 4px 12px rgba(99, 102, 241, .32);
+}
+.hra-modal .hra-seg button.active i { color: #fff; background: rgba(255, 255, 255, .26); }
+.hra-seg button i {
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-align: center;
+  background: rgba(100, 116, 139, .16);
+}
+.hra-modal .hra-seg button i.is-red { color: #fff; background: var(--hra-red); }
+
+.hra-search {
+  flex: 1;
+  min-width: 180px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 13px;
+  border-radius: 13px;
+  color: var(--text-muted, #9aa3b5);
+  background: var(--card-bg, #fff);
+  border: 1.5px solid var(--card-border, #e2e8f0);
+  transition: border-color .16s, box-shadow .16s;
+}
+.hra-search:focus-within { border-color: #6366f1; box-shadow: 0 0 0 4px rgba(99, 102, 241, .14); }
+.hra-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary, #0f1117);
+}
+
+.hra-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; font-weight: 600; color: var(--text-secondary, #5a6478); }
+.hra-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.hra-dot { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
+
+/* ——— Katak ranglari (afsona va haftalik manzara uchun umumiy) ——— */
+.s-home { background: #c7d2fe; }
+.s-covered { background: #22c55e; }
+.s-gap { background: #ef4444; }
+.s-window { background: #fbbf24; }
+.s-other { background: #cbd5e1; }
+.s-done, .s-off { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(148, 163, 184, .38); }
+.s-lunch { background: repeating-linear-gradient(45deg, rgba(148, 163, 184, .34) 0 3px, transparent 3px 6px); }
+
+/* ——— Sinf kartalari ——— */
+.hra-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; align-items: start; }
+.hra-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 15px;
+  border-radius: 16px;
+  background: var(--card-bg, #fff);
+  border: 1px solid var(--card-border, #e8ecf4);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, .04);
+}
+.hra-card.is-bad { border-color: #fca5a5; box-shadow: 0 6px 20px rgba(220, 38, 38, .10); }
+.hra-card.is-skipped { opacity: .62; }
+
+.hra-card-head { display: flex; align-items: center; gap: 11px; }
+.hra-class {
+  flex: none;
+  min-width: 52px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 800;
+  text-align: center;
+  color: #4338ca;
+  background: rgba(99, 102, 241, .12);
+}
+.hra-card.is-bad .hra-class { color: #b91c1c; background: rgba(220, 38, 38, .10); }
+.hra-teacher { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.hra-teacher b { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hra-teacher span { font-size: 11.5px; color: var(--text-muted, #9aa3b5); }
+.hra-pill { flex: none; padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+.hra-pill.is-green { color: #15803d; background: rgba(22, 163, 74, .12); }
+.hra-pill.is-red { color: #fff; background: var(--hra-red); }
+.hra-pill.is-muted { color: var(--text-secondary, #5a6478); background: rgba(100, 116, 139, .14); }
+
+.hra-week { display: flex; flex-direction: column; gap: 4px; }
+.hra-week-row { display: flex; align-items: center; gap: 4px; }
+.hra-week-row.is-off { opacity: .5; }
+.hra-week-day { flex: none; width: 24px; font-size: 11px; font-weight: 800; color: var(--text-muted, #9aa3b5); }
+.hra-cell {
+  flex: 1;
+  max-width: 34px;
+  height: 20px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1;
+  color: #fff;
+  cursor: default;
+}
+
+.hra-card-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-secondary, #5a6478); }
+.hra-card-meta b { font-variant-numeric: tabular-nums; color: var(--text-primary, #0f1117); }
+.hra-card-meta b.is-red { color: var(--hra-red); }
+.hra-link {
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: #4f46e5;
+  cursor: pointer;
+}
+.hra-link:hover { text-decoration: underline; }
+
+.hra-gaps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.hra-gaps li { padding: 10px 12px; border-radius: 12px; background: #fef2f2; border: 1px solid #fecaca; }
+.hra-gap-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 12.5px; color: #991b1b; }
+.hra-gap-main b { font-size: 13px; font-weight: 800; }
+.hra-fix {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #fca5a5;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #14532d;
+}
+.hra-fix > span { flex: 1; min-width: 0; }
+.hra-fix.is-none { color: #9a3412; }
+
+/* ——— Tugmalar ——— */
+.hra-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 13px;
+  border: 1.5px solid transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform .16s, box-shadow .16s, background .16s, border-color .16s;
+}
+.hra-btn:hover:not(:disabled) { transform: translateY(-1px); }
+.hra-btn:disabled { opacity: .55; cursor: not-allowed; }
+.hra-btn:focus-visible, .hra-seg button:focus-visible, .hra-close:focus-visible, .hra-link:focus-visible {
+  outline: 3px solid rgba(99, 102, 241, .5);
+  outline-offset: 2px;
+}
+.hra-btn-primary { color: #fff; background: linear-gradient(135deg, #10b981, #059669); box-shadow: 0 8px 20px rgba(5, 150, 105, .30); }
+.hra-btn-primary:hover:not(:disabled) { box-shadow: 0 12px 26px rgba(5, 150, 105, .40); }
+.hra-btn-ghost { color: var(--text-secondary, #475569); background: var(--card-bg, #fff); border-color: var(--card-border, #e2e8f0); }
+.hra-btn-ghost:hover:not(:disabled) { background: var(--content-bg, #f1f5f9); }
+.hra-btn-fix { flex: none; height: 34px; padding: 0 14px; border-radius: 10px; font-size: 12.5px; color: #fff; background: #16a34a; box-shadow: 0 4px 12px rgba(22, 163, 74, .28); }
+.hra-btn-fix:hover { background: #15803d; }
+
+.hra-empty { padding: 34px 16px; text-align: center; font-size: 14px; font-weight: 600; color: var(--text-secondary, #5a6478); border: 1.5px dashed var(--card-border, #e2e8f0); border-radius: 16px; }
+.hra-note { padding: 12px 14px; border-radius: 12px; font-size: 12.5px; line-height: 1.5; color: #92400e; background: #fffbeb; border: 1px solid #fde68a; }
+
+.hra-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 22px;
+  border-top: 1px solid var(--card-border, #e8ecf4);
+  background: var(--content-bg, #f7f8fc);
+}
+.hra-foot-right { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* ——— «Dars jadvali» asboblar panelidagi tugma ——— */
+.sch-btn-analiz {
+  position: relative;
+  color: #fff;
+  background: linear-gradient(135deg, #7c3aed, #4f46e5);
+  box-shadow: 0 6px 16px rgba(99, 60, 220, .30), inset 0 1px 0 rgba(255, 255, 255, .25);
+}
+.sch-btn-analiz:hover { box-shadow: 0 10px 24px rgba(99, 60, 220, .42), inset 0 1px 0 rgba(255, 255, 255, .25); }
+.sch-btn-count {
+  min-width: 22px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.4;
+  text-align: center;
+  color: #fff;
+  background: #ef4444;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, .55);
+}
+.sch-btn-count.is-ok { background: rgba(255, 255, 255, .24); box-shadow: none; }
+
+/* ——— Tungi rejim ——— */
+body.dark-mode .hra-verdict.is-good { background: rgba(22, 163, 74, .14); border-color: rgba(34, 197, 94, .35); color: #bbf7d0; }
+body.dark-mode .hra-verdict.is-bad { background: rgba(220, 38, 38, .16); border-color: rgba(248, 113, 113, .4); color: #fecaca; }
+body.dark-mode .hra-verdict.is-info { background: rgba(59, 130, 246, .14); border-color: rgba(96, 165, 250, .35); color: #bfdbfe; }
+body.dark-mode .hra-modal { --hra-green: #4ade80; --hra-red: #f87171; --hra-amber: #fbbf24; --hra-blue: #a5b4fc; }
+body.dark-mode .hra-class { color: #c7d2fe; background: rgba(99, 102, 241, .24); }
+body.dark-mode .hra-card.is-bad { border-color: rgba(248, 113, 113, .5); }
+body.dark-mode .hra-card.is-bad .hra-class { color: #fecaca; background: rgba(220, 38, 38, .24); }
+body.dark-mode .hra-pill.is-green { color: #86efac; background: rgba(22, 163, 74, .22); }
+body.dark-mode .hra-pill.is-red, body.dark-mode .hra-seg button i.is-red { background: #dc2626; }
+body.dark-mode .hra-link { color: #a5b4fc; }
+body.dark-mode .hra-gaps li { background: rgba(220, 38, 38, .12); border-color: rgba(248, 113, 113, .32); }
+body.dark-mode .hra-gap-main { color: #fecaca; }
+body.dark-mode .hra-fix { color: #bbf7d0; border-top-color: rgba(248, 113, 113, .32); }
+body.dark-mode .hra-fix.is-none { color: #fdba74; }
+body.dark-mode .hra-note { color: #fde68a; background: rgba(217, 119, 6, .14); border-color: rgba(251, 191, 36, .32); }
+body.dark-mode .s-home { background: #4f5fb8; }
+body.dark-mode .s-other { background: #475569; }
+
+/* ——— Tor ekran ——— */
+@media (max-width: 900px) {
+  .hra-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hra-stats .hra-stat:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .hra-overlay { padding: 0; align-items: stretch; }
+  .hra-modal { max-height: none; height: 100%; border-radius: 0; border: none; }
+  .hra-head { padding: 14px 16px; }
+  .hra-head-text p { display: none; }
+  .hra-body { padding: 16px; }
+  .hra-grid { grid-template-columns: 1fr; }
+  .hra-seg { width: 100%; }
+  .hra-seg button { flex: 1; justify-content: center; padding: 0 8px; }
+  .hra-ring { display: none; }
+  .hra-fix { flex-direction: column; align-items: stretch; }
+  .hra-foot { padding: 12px 16px; flex-direction: column; align-items: stretch; }
+  .hra-foot-right .hra-btn { flex: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hra-overlay, .hra-modal { animation: none; }
+  .hra-btn, .hra-ring-bar { transition: none; }
+}
+
+@media print {
+  .hra-overlay { display: none; }
+}
