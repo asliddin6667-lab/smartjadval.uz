@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 //  QIDIRUVLI TANLASH — oddiy <select> o'rniga
 //
 //  Ro'yxat uzun bo'lganda (60+ ustoz) aylantirib topish qiyin. Bu yerda
-//  maydon bosilsa ro'yxat ochiladi va DARHOL yozib izlash mumkin.
+//  maydonning O'ZIGA yoziladi (alohida qidiruv qatori yo'q): bosilsa
+//  tanlangan nom xira bo'lib qoladi va ro'yxat yozilgan sari qisqaradi.
 //
 //  Klaviatura: ↑ ↓ — yurish, Enter — tanlash, Esc — yopish.
 //  Qidiruv katta-kichik harfga va apostrof shakliga (o' / oʻ / o‘ / o`)
@@ -64,11 +65,6 @@ export default function SearchSelect({
     };
   }, [open]);
 
-  // Ochilganda qidiruv maydoniga fokus
-  useEffect(() => {
-    if (open) inputRef.current?.focus();
-  }, [open]);
-
   // Faol qator ko'rinib tursin
   useEffect(() => {
     if (!open) return;
@@ -85,6 +81,7 @@ export default function SearchSelect({
     if (!opt) return;
     onChange?.(opt.id);
     setOpen(false);
+    inputRef.current?.blur();
   }
 
   function onKeyDown(e) {
@@ -101,48 +98,61 @@ export default function SearchSelect({
       e.preventDefault();
       e.stopPropagation();
       setOpen(false);
+      inputRef.current?.blur();
     }
   }
 
   return (
     <div className={`ssel${open ? " is-open" : ""}`} ref={rootRef}>
-      <button
-        type="button"
-        className="ssel-trigger"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label={ariaLabel || placeholder}
-        onClick={() => (open ? setOpen(false) : openList())}
-        onKeyDown={(e) => {
-          if (!open && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); openList(); }
-        }}
-      >
+      {/* Maydonning O'ZI qidiruv qatori: yopiq holatda tanlangan nom turadi,
+          bosilganda bo'shaydi (nom xira bo'lib qoladi) va shu yerga yoziladi. */}
+      <div className="ssel-field" onMouseDown={(e) => {
+        if (e.target.closest("button")) return;
+        e.preventDefault();
+        if (!open) openList();
+        inputRef.current?.focus();
+      }}>
         {icon && <span className="ssel-icon" aria-hidden="true">{icon}</span>}
-        <span className={`ssel-value${current ? "" : " is-placeholder"}`}>{current ? current.name : placeholder}</span>
-        <span className="ssel-caret" aria-hidden="true" />
-      </button>
+        <input
+          ref={inputRef}
+          className="ssel-input"
+          type="text"
+          role="combobox"
+          aria-expanded={open}
+          aria-autocomplete="list"
+          aria-label={ariaLabel || placeholder}
+          autoComplete="off"
+          spellCheck={false}
+          value={open ? query : (current ? current.name : "")}
+          placeholder={open ? (current ? current.name : searchPlaceholder) : placeholder}
+          onFocus={() => { if (!open) openList(); }}
+          onChange={(e) => { if (!open) setOpen(true); setQuery(e.target.value); setActive(0); }}
+          onKeyDown={(e) => {
+            if (!open && e.key !== "Tab" && e.key !== "Escape") openList();
+            if (e.key === "Tab") { setOpen(false); return; }
+            onKeyDown(e);
+          }}
+        />
+        {open && query && (
+          <button type="button" className="ssel-clear" aria-label="Tozalash" tabIndex={-1}
+            onClick={() => { setQuery(""); setActive(0); inputRef.current?.focus(); }}>✕</button>
+        )}
+        <button type="button" className="ssel-caret-btn" tabIndex={-1}
+          aria-label={open ? "Ro'yxatni yopish" : "Ro'yxatni ochish"}
+          onClick={() => {
+            if (open) { setOpen(false); inputRef.current?.blur(); }
+            else { openList(); inputRef.current?.focus(); }
+          }}>
+          <span className="ssel-caret" aria-hidden="true" />
+        </button>
+      </div>
 
       {open && (
         <div className="ssel-pop">
-          <div className="ssel-search">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="7" /><path d="m20 20-3.6-3.6" />
-            </svg>
-            <input
-              ref={inputRef}
-              type="text"
-              value={query}
-              placeholder={searchPlaceholder}
-              aria-label={searchPlaceholder}
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(e) => { setQuery(e.target.value); setActive(0); }}
-              onKeyDown={onKeyDown}
-            />
-            {query && (
-              <button type="button" className="ssel-clear" aria-label="Tozalash"
-                onClick={() => { setQuery(""); setActive(0); inputRef.current?.focus(); }}>✕</button>
-            )}
+          <div className="ssel-hint">
+            {query
+              ? <><b>{filtered.length}</b> ta topildi</>
+              : <>✍️ {searchPlaceholder} <span>· jami {options.length} ta</span></>}
           </div>
           <div className="ssel-list" role="listbox" ref={listRef}>
             {filtered.length === 0 ? (
@@ -161,9 +171,6 @@ export default function SearchSelect({
                 {o.id === value && <span className="ssel-check" aria-hidden="true">✓</span>}
               </div>
             ))}
-          </div>
-          <div className="ssel-foot">
-            {query ? `${filtered.length} ta topildi` : `Jami ${options.length} ta`} · ↑↓ Enter
           </div>
         </div>
       )}
